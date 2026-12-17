@@ -1,0 +1,12 @@
+{
+  "EpisodeFill": {
+    "name": "媒体库补刮",
+    "description": "按 MP 媒体库或文件夹补齐电影和电视剧分集信息。支持试跑、定时执行、NFO 备份和 Emby 单项刷新。",
+    "version": "1.1.0",
+    "author": "formqi",
+    "icon": "scraper.png",
+    "level": 1,
+    "labels": "刮削",
+    "history": {"v1.1.0": "支持多选媒体库、指定子目录、电影补刮和自定义 Cron"}
+  }
+}
