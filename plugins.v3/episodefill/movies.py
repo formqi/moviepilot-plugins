@@ -6,6 +6,7 @@ from . import sources as src
 
 
 def inspect_movie(x, video):
+    """校验电影 NFO 身份，找出空字段。"""
     if not video or x.get("LockData") or x.get("LockedFields"):
         return
     f = video.with_suffix(".nfo")
@@ -37,6 +38,7 @@ def inspect_movie(x, video):
 
 
 def lookup(x, missing):
+    """优先使用 Emby 现有资料，缺少时按影片 ID 查询。"""
     result = {}
     title = x.get("Name", "")
     if "title" in missing and title and title != Path(x["Path"]).stem:

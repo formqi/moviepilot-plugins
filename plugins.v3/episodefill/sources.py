@@ -1,4 +1,4 @@
-"""Read only public, series-specific metadata. Never follow redirects with a key."""
+"""仅访问公开资料，外部请求不复用媒体服务器的认证会话。"""
 
 import json
 import re
@@ -10,14 +10,18 @@ from bs4 import BeautifulSoup
 
 
 def generic(text):
-    return not text or bool(
+    """识别空标题或纯集号占位符。"""
+    return not (text or "").strip() or bool(
         re.fullmatch(
-            r"(?:第\s*\d+\s*[集话期]|(?:episode|ep|e|s\d+e)?\s*\d+)", text.strip(), re.I
+            r"(?:第\s*\d+\s*[集话期]|(?:episode|ep|e|s\d+e)?\s*\d+)",
+            text.strip(),
+            re.IGNORECASE,
         )
     )
 
 
 def useful(s):
+    """排除过短的简介和站点提示。"""
     return bool(
         s
         and len(s.strip()) >= 15
@@ -27,8 +31,25 @@ def useful(s):
 
 
 def page(url):
-    r = requests.get(url, timeout=(4, 10), allow_redirects=False)
-    dest = r.headers.get("Location", "")
+    """读取公开页面，仅允许同一 TMDB 编号的规范化跳转。"""
+
+    def fetch(address):
+        """限制单次响应大小，防止意外加载过大页面。"""
+        with requests.get(
+            address, timeout=(4, 10), allow_redirects=False, stream=True
+        ) as response:
+            data = bytearray()
+            for chunk in response.iter_content(65536):
+                data.extend(chunk)
+                if len(data) > 8 * 1024 * 1024:
+                    raise ValueError("页面过大")
+            return (
+                response.status_code,
+                response.headers.get("Location", ""),
+                bytes(data),
+            )
+
+    status, dest, data = fetch(url)
     match = re.fullmatch(
         r"https://www.themoviedb.org/(tv/\d+/season/\d+|movie/\d+)\?language=zh-CN", url
     )
@@ -40,18 +61,17 @@ def page(url):
         )
     if (
         match
-        and r.status_code in (301, 302)
+        and status in (301, 302)
         and re.fullmatch(rf"/{slug}\?language=zh-CN", dest)
     ):
-        r = requests.get(
-            "https://www.themoviedb.org" + dest, timeout=(4, 10), allow_redirects=False
-        )
-    if r.status_code != 200:
-        raise ValueError("HTTP " + str(r.status_code))
-    return BeautifulSoup(r.content, "html.parser")
+        status, _, data = fetch("https://www.themoviedb.org" + dest)
+    if status != 200:
+        raise ValueError("HTTP " + str(status))
+    return BeautifulSoup(data, "html.parser")
 
 
 def tmdb(series, season):
+    """核对剧名和季号后解析各集资料。"""
     sid = series["ProviderIds"]["Tmdb"]
     if not str(sid).isdigit():
         return {}
@@ -80,6 +100,7 @@ def tmdb(series, season):
 
 
 def iqiyi(series, season):
+    """只读取公开专辑中的正片条目。"""
     if season != 1:
         return {}
     url = series["ProviderIds"].get("Official Website", "")
@@ -90,8 +111,9 @@ def iqiyi(series, season):
     if not soup.title or not soup.title.text.startswith(name + "-"):
         return {}
     data = {}
-    for match in re.finditer(r'"epsodelist"\s*:\s*', str(soup)):
-        for x in json.JSONDecoder().raw_decode(str(soup)[match.end() :])[0]:
+    html = str(soup)
+    for match in re.finditer(r'"epsodelist"\s*:\s*', html):
+        for x in json.JSONDecoder().raw_decode(html[match.end() :])[0]:
             n = int(x["order"])
             if re.sub(r"\s", "", x.get("shortTitle", "")) != name + f"第{n}集":
                 continue
@@ -104,9 +126,12 @@ def iqiyi(series, season):
 
 
 class Guide:
+    """按年份和演员核验同名剧，查找缺少的中文分集资料。"""
+
     base = "https://www.tvzn.com"
 
     def __init__(self, series, season):
+        """核验剧集身份后缓存目录链接。"""
         self.links = {}
         self.name = name = series["Name"]
         if season != 1 or not re.fullmatch("[一-鿿]{2,20}", name):
@@ -144,6 +169,7 @@ class Guide:
         self.read(s)
 
     def read(self, s):
+        """建立集号和实际详情地址的映射。"""
         for a in s.select("a[href]"):
             if not re.fullmatch(self.root + r"juqingjieshao/\d+\.html", a["href"]):
                 continue
@@ -158,6 +184,7 @@ class Guide:
                 )
 
     def episode(self, n):
+        """按需查询并核对单集详情页。"""
         if not hasattr(self, "root"):
             return ("", "", "")
         num = (n - 1) // 6 + 1
@@ -196,8 +223,9 @@ class Guide:
 
 
 def picture(url):
+    """限制剧照来源、类型及大小。"""
     if not re.fullmatch(
-        r"https://(?:pic\d+\.iqiyipic\.com|media\.themoviedb\.org|tvzn-episode-images-1344514045\.cos\.ap-guangzhou\.myqcloud\.com)/[a-zA-Z0-9_./-]+\.jpg",
+        r"https://(?:pic\d+\.iqiyipic\.com|media\.themoviedb\.org|image\.tmdb\.org|tvzn-episode-images-1344514045\.cos\.ap-guangzhou\.myqcloud\.com)/[a-zA-Z0-9_./-]+\.jpg",
         url,
     ):
         return None

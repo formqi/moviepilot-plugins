@@ -1,12 +1,19 @@
 {
   "EpisodeFill": {
     "name": "媒体库补刮",
-    "description": "按 MP 媒体库或文件夹补齐电影和电视剧分集信息。支持试跑、定时执行、NFO 备份和 Emby 单项刷新。",
-    "version": "1.1.0",
-    "author": "formqi",
+    "description": "按媒体库或文件夹补齐电影和电视剧分集的标题、简介及分集剧照，保留已有资料。支持试跑、NFO 备份和 Emby 单项刷新。",
+    "labels": "媒体库,刮削,Emby",
+    "version": "1.3.0",
     "icon": "scraper.png",
+    "author": "formqi",
     "level": 1,
-    "labels": "刮削",
-    "history": {"v1.1.0": "支持多选媒体库、指定子目录、电影补刮和自定义 Cron"}
+    "system_version": ">=3.3.5,<4",
+    "history": {
+      "v1.3.0": "支持整理后延迟补刮、增量分页、按字段补全、失败重试、进度与备份恢复，优先使用 Emby 和 TMDB API。",
+      "v1.2.0": "按媒体库或子目录补齐已有 NFO 缺失字段，支持手动试跑、定时检查、备份和单项刷新。",
+      "v1.1.0": "支持多选媒体库、指定子目录、电影补刮和自定义 Cron"
+    },
+    "plugin_readme": "https://raw.githubusercontent.com/formqi/moviepilot-plugins/main/plugins.v3/episodefill/README.md",
+    "release": true
   }
 }

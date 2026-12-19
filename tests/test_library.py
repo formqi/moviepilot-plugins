@@ -14,7 +14,7 @@ class Tests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name)
+        self.root = Path(tmp.name).resolve()
         self.video = self.root / "film.mkv"
         self.video.touch()
         self.side = self.video.with_suffix(".nfo")
@@ -85,8 +85,8 @@ class Tests(unittest.TestCase):
         f, raw, missing = inspect_movie(self.x, self.video)
         updates = lookup(self.x, missing)
         self.assertEqual(updates, {"plot": "A & B"})
-        with patch.object(engine, "BASE", self.root):
-            engine.commit(api, self.x, f, raw, updates, None, self.video)
+        with patch.object(engine.time, "sleep"):
+            engine.commit(self.root, api, self.x, f, raw, updates, None, self.video)
         self.assertEqual(next(self.root.glob("backup/*/*.nfo")).read_bytes(), self.raw)
         self.assertEqual(ET.parse(f).findtext("plot"), "A & B")
         self.assertEqual(ET.parse(f).findtext("title"), "Original")
@@ -97,7 +97,7 @@ class Tests(unittest.TestCase):
         self.side.write_bytes(self.raw.replace(b"Original", b"Edited"))
         with self.assertRaises(ValueError):
             engine.commit(
-                Mock(return_value=[self.x]),
+                self.root, Mock(return_value=[self.x]),
                 self.x,
                 self.side,
                 self.raw,
